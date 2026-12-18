@@ -2131,8 +2131,17 @@ var require_lexer = __commonJS({
       if (textStart < source.length) push2("text", textStart, source.length);
       return tokens;
     }
+    function lineStarts(source) {
+      let lineStart = 0, scanned = 0;
+      return (offset) => {
+        for (; scanned < offset; scanned++)
+          if (source[scanned] === "\n") lineStart = scanned + 1;
+        return lineStart;
+      };
+    }
     module2.exports = {
       scan,
+      lineStarts,
       twigEnd,
       twigStart,
       twigInfo,

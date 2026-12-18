@@ -1,3 +1,9 @@
+## Unreleased
+
+- Format long single-line templates in linear time: 40,000 `{{ a }}` outputs on one line took 21 s and went past the formatting timeout; they now take under 1 s.
+- Keep a nameless attribute such as `<k ="">` apart from the tag name, instead of refusing to format the document.
+- Keep a `<script>` or `<style>` body unchanged when Prettier would not format it the same way twice (invalid CSS such as `t{r:()}@m(`, or a byte order mark).
+
 ## 0.13.2
 
 - Preserve intentional indentation beneath Twig calls that render HTML containers, and recognize Twig expressions directly after HTML tag names (#128).

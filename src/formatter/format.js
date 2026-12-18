@@ -1,6 +1,6 @@
 "use strict";
 
-const { twigStart, twigEnd, twigInfo } = require("./lexer");
+const { lineStarts, twigStart, twigEnd, twigInfo } = require("./lexer");
 const VOID = new Set(
   "area base br col embed hr img input link meta param source track wbr".split(
     " ",
@@ -168,7 +168,8 @@ function formatHtml(raw, depth, options) {
   chunks[last] = chunks[last].slice(0, -end.length);
   if (!chunks[last]) chunks.pop();
   // A whitespace token around '=' belongs to the same attribute, not its own line.
-  for (let j = 1; j < chunks.length; j++) {
+  // Never join onto the tag name in chunks[0]: "<k =''>" is not "<k=''>".
+  for (let j = 2; j < chunks.length; j++) {
     if (
       chunks[j] === "=" ||
       chunks[j].startsWith("=") ||
@@ -281,6 +282,8 @@ function layout(tokens, opaque = []) {
 function preserveOutputIndentation(tokens, source, options, opaque) {
   const frames = [];
   let previous;
+  // Tokens arrive in source order and content never precedes the previous one.
+  const lineStartOf = lineStarts(source);
   return tokens.map((token) => {
     if (isOpaque(opaque, token.start)) {
       previous = undefined;
@@ -291,7 +294,7 @@ function preserveOutputIndentation(tokens, source, options, opaque) {
         ? token.start + token.raw.search(/\S/)
         : token.start;
     if (content < token.start) return token;
-    const lineStart = source.lastIndexOf("\n", content - 1) + 1;
+    const lineStart = lineStartOf(content);
     const prefix = source.slice(lineStart, content);
     if (/^[\t ]*$/.test(prefix)) {
       const width = [...prefix].reduce(

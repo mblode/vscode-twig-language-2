@@ -119,6 +119,13 @@ async function formatEmbedded(token, source, options) {
         return line && !insideString ? prefix + line : line;
       })
       .join(options.eol);
+    // Prettier is not idempotent on some invalid input (a stray "@m(" or a lone
+    // CR in CSS). Format the body exactly as the next run will see it, and keep
+    // the original when the two would differ.
+    const nextBody =
+      options.eol + indented + options.eol + unit.repeat(token.depth);
+    if ((await prettier.format(nextBody, common)).trimEnd() !== formatted)
+      return token.raw;
     return (
       opening +
       options.eol +

@@ -277,3 +277,47 @@ test("output containers retain tabs, CRLF, wrapped attributes and selection cont
     expected,
   );
 });
+
+// Regressions found by fuzzing in mblode/vscode-pretty-formatter#35.
+const idempotent = async (source, options) => {
+  const once = await format(source, options);
+  assert.equal(
+    await format(once, options),
+    once,
+    "second format must be a no-op",
+  );
+  return once;
+};
+
+test("a nameless attribute is not joined onto the tag name", async () => {
+  for (const source of ['<k ="">', "<V =''>", "<d =>"])
+    assert.equal(await idempotent(source, { tabSize: 2 }), `${source}\n`);
+});
+
+test("invalid embedded CSS that Prettier cannot format stably is kept", async () => {
+  for (const source of [
+    '<style "">t{r:()}@m(</style>',
+    "<style>>\r){a{:r}}</style>",
+  ])
+    await idempotent(source, { tabSize: 2, forceAttribute: true, wrap: 40 });
+});
+
+test("a byte order mark inside a script formats stably", async () => {
+  await idempotent('<script>\uFEFF""</script>', { tabSize: 2 });
+});
+
+test("a long single line formats in linear time", async () => {
+  const line = (n) => `<p>${"{{ a }} text ".repeat(n)}</p>`;
+  let start = performance.now();
+  await format(line(10_000), { tabSize: 2 });
+  const small = performance.now() - start;
+  start = performance.now();
+  await format(line(40_000), { tabSize: 2 });
+  const large = performance.now() - start;
+  // Four times the input: linear is ~4x, quadratic is ~16x. One quadratic pass
+  // left among linear ones still gives ~8x.
+  assert(
+    large < small * 6,
+    `10k: ${small.toFixed(0)} ms, 40k: ${large.toFixed(0)} ms`,
+  );
+});

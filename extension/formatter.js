@@ -254,8 +254,17 @@ var require_lexer = __commonJS({
       if (textStart < source.length) push("text", textStart, source.length);
       return tokens;
     }
+    function lineStarts(source) {
+      let lineStart = 0, scanned = 0;
+      return (offset) => {
+        for (; scanned < offset; scanned++)
+          if (source[scanned] === "\n") lineStart = scanned + 1;
+        return lineStart;
+      };
+    }
     module2.exports = {
       scan,
+      lineStarts,
       twigEnd,
       twigStart,
       twigInfo,
@@ -20114,6 +20123,9 @@ var require_embedded = __commonJS({
           offset += line.length + options.eol.length;
           return line && !insideString ? prefix + line : line;
         }).join(options.eol);
+        const nextBody = options.eol + indented + options.eol + unit.repeat(token.depth);
+        if ((await prettier.format(nextBody, common)).trimEnd() !== formatted)
+          return token.raw;
         return opening + options.eol + indented + options.eol + unit.repeat(token.depth) + closing;
       } catch {
         return token.raw;
@@ -20127,7 +20139,7 @@ var require_embedded = __commonJS({
 var require_preservation = __commonJS({
   "src/formatter/preservation.js"(exports2, module2) {
     "use strict";
-    var { scan, twigStart, twigEnd, twigInfo } = require_lexer();
+    var { scan, lineStarts, twigStart, twigEnd, twigInfo } = require_lexer();
     function twigKey(raw) {
       if (raw.startsWith("{#")) return raw;
       const { left, right, parts } = twigInfo(raw);
@@ -20161,14 +20173,12 @@ var require_preservation = __commonJS({
       return result;
     }
     function preservationKey(source, embedded = false) {
+      const lineStartOf = lineStarts(source);
       return scan(source).flatMap((token) => {
         if (token.type === "text") {
           if (!token.raw.trim()) return [];
           const atLineStart = /^[\t ]*$/.test(
-            source.slice(
-              source.lastIndexOf("\n", token.start - 1) + 1,
-              token.start
-            )
+            source.slice(lineStartOf(token.start), token.start)
           );
           const text = token.raw.replace(
             /(^|\n)[\t ]+/g,
@@ -20199,7 +20209,7 @@ var require_preservation = __commonJS({
 var require_format = __commonJS({
   "src/formatter/format.js"(exports2, module2) {
     "use strict";
-    var { twigStart, twigEnd, twigInfo } = require_lexer();
+    var { lineStarts, twigStart, twigEnd, twigInfo } = require_lexer();
     var VOID = new Set(
       "area base br col embed hr img input link meta param source track wbr".split(
         " "
@@ -20329,7 +20339,7 @@ var require_format = __commonJS({
       if (end === "/>" && before && unquoted(before)) end = ">";
       chunks[last] = chunks[last].slice(0, -end.length);
       if (!chunks[last]) chunks.pop();
-      for (let j = 1; j < chunks.length; j++) {
+      for (let j = 2; j < chunks.length; j++) {
         if (chunks[j] === "=" || chunks[j].startsWith("=") || chunks[j - 1].endsWith("=")) {
           chunks[j - 1] += chunks[j];
           chunks.splice(j--, 1);
@@ -20404,6 +20414,7 @@ var require_format = __commonJS({
     function preserveOutputIndentation(tokens, source, options, opaque) {
       const frames = [];
       let previous;
+      const lineStartOf = lineStarts(source);
       return tokens.map((token) => {
         if (isOpaque(opaque, token.start)) {
           previous = void 0;
@@ -20411,7 +20422,7 @@ var require_format = __commonJS({
         }
         const content = token.type === "text" ? token.start + token.raw.search(/\S/) : token.start;
         if (content < token.start) return token;
-        const lineStart = source.lastIndexOf("\n", content - 1) + 1;
+        const lineStart = lineStartOf(content);
         const prefix = source.slice(lineStart, content);
         if (/^[\t ]*$/.test(prefix)) {
           const width = [...prefix].reduce(
