@@ -277,8 +277,9 @@ function layout(tokens, opaque = []) {
 }
 
 // Output calls can render containers (for example Symfony's form_start()).
-// Infer only indentation introduced after a standalone output, and keep that
-// offset until the source dedents or leaves the enclosing structural scope.
+// Infer only indentation introduced after a standalone output and deeper than
+// the formatter's own indent, and keep that offset until the source dedents or
+// leaves the enclosing structural scope.
 function preserveOutputIndentation(tokens, source, options, opaque) {
   const frames = [];
   let previous;
@@ -311,15 +312,20 @@ function preserveOutputIndentation(tokens, source, options, opaque) {
           token.depth < frames[frames.length - 1].depth)
       )
         frames.pop();
-      if (
-        previous?.output &&
-        width > previous.width &&
-        token.depth === previous.depth
-      ) {
+      // Indentation is deliberate only when it is deeper than the formatter's
+      // own indent for this line. The offset and the frame's end are measured
+      // from that indent too, never from the output's source indentation:
+      // range formatting can move either line to the formatter's indent, and
+      // must not create or close a gap that the next whole-document format
+      // reads differently.
+      const own =
+        (token.depth + frames.reduce((sum, frame) => sum + frame.offset, 0)) *
+        options.tabSize;
+      if (previous?.output && width > own && token.depth === previous.depth) {
         frames.push({
-          width: previous.width,
+          width: own,
           depth: token.depth,
-          offset: Math.floor((width - previous.width) / options.tabSize),
+          offset: Math.floor((width - own) / options.tabSize),
         });
       }
       const lineEnd = source.indexOf("\n", token.end);
