@@ -20431,11 +20431,12 @@ var require_format = __commonJS({
           );
           while (frames.length && (width <= frames[frames.length - 1].width && token.depth === frames[frames.length - 1].depth || token.depth < frames[frames.length - 1].depth))
             frames.pop();
-          if (previous?.output && width > previous.width && token.depth === previous.depth) {
+          const own = (token.depth + frames.reduce((sum, frame) => sum + frame.offset, 0)) * options.tabSize;
+          if (previous?.output && width > own && token.depth === previous.depth) {
             frames.push({
-              width: previous.width,
+              width: own,
               depth: token.depth,
-              offset: Math.floor((width - previous.width) / options.tabSize)
+              offset: Math.floor((width - own) / options.tabSize)
             });
           }
           const lineEnd = source.indexOf("\n", token.end);

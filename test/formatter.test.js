@@ -321,3 +321,48 @@ test("a long single line formats in linear time", async () => {
     `10k: ${small.toFixed(0)} ms, 40k: ${large.toFixed(0)} ms`,
   );
 });
+
+test("formatting the line under an output, then the document, equals formatting the document", async () => {
+  // The gap only bites once the formatter indents the line at least one level
+  // deeper than the output's source indentation, so the case is also nested.
+  for (const source of [
+    "<div>\n  {{'str'}}\nHello</div>",
+    "<div><div>\n  {{'str'}}\nHello</div></div>",
+    "<div>\n<div>\n  {{'str'}}\nHello</div>\n</div>",
+    "{% macro x() %}<div>\n  {{'str'}}\nHello</div>{% endmacro %}",
+  ]) {
+    const start = source.indexOf("Hello");
+    const end = source.indexOf("\n", start);
+    const range = { start, end: end < 0 ? source.length : end };
+    for (const tabSize of [2, 4]) {
+      const options = { tabSize };
+      const partial = applyEdits(
+        source,
+        await formatEdits(source, options, range),
+      );
+      assert.equal(
+        await format(partial, options),
+        await format(source, options),
+        `tabSize ${tabSize}: ${JSON.stringify(source)}`,
+      );
+    }
+  }
+});
+
+test("formatting an output line, then the document, equals formatting the document", async () => {
+  // Dedenting only the output must not turn the line below into a container.
+  const source = "  {{\titem|json_encode  }}\n  {# note #}";
+  const range = { start: 0, end: source.indexOf("\n") };
+  for (const tabSize of [2, 4]) {
+    const options = { tabSize };
+    const partial = applyEdits(
+      source,
+      await formatEdits(source, options, range),
+    );
+    assert.equal(
+      await format(partial, options),
+      await format(source, options),
+      `tabSize ${tabSize}`,
+    );
+  }
+});

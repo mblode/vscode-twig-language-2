@@ -3,7 +3,7 @@
   "version": "0.13.2",
   "files": {
     "src/formatter/embedded.js": "392338798f455b333bbf7f2d0c05e415bdb0de5114e3ef7ef2cfb122d734aa6c",
-    "src/formatter/format.js": "a3ca3a0d5f3600a941f871ea2823e74152d6fc80343db2630e3af55ce64d65bc",
+    "src/formatter/format.js": "63d9dcc0553d5292d552e503158c8dc1fe27a51bc93df6007b638a582fb92d9c",
     "src/formatter/lexer.js": "f4211b9e36b05ffb230744e2b372df39a23606f41e6bba64df4f6cece3b812ba",
     "src/formatter/parser.js": "633214a9e7079a14d41e339b133fe7e0afe029a7a8e234d806758302c2b5abd4",
     "src/formatter/preservation.js": "57cb3eb3893dd09f3a1e5d38b448b59efcd03a112df4647b3c7ae6fee652d30f",
