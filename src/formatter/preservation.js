@@ -1,5 +1,5 @@
 "use strict";
-const { scan, twigStart, twigEnd, twigInfo } = require("./lexer");
+const { scan, lineStarts, twigStart, twigEnd, twigInfo } = require("./lexer");
 
 function twigKey(raw) {
   if (raw.startsWith("{#")) return raw;
@@ -39,14 +39,13 @@ function htmlKey(raw) {
 // Independent comparison of every source-bearing span. Embedded formatting is checked
 // separately by its real language parser and exact Twig-island comparison.
 function preservationKey(source, embedded = false) {
+  // Tokens arrive in source order.
+  const lineStartOf = lineStarts(source);
   return scan(source).flatMap((token) => {
     if (token.type === "text") {
       if (!token.raw.trim()) return [];
       const atLineStart = /^[\t ]*$/.test(
-        source.slice(
-          source.lastIndexOf("\n", token.start - 1) + 1,
-          token.start,
-        ),
+        source.slice(lineStartOf(token.start), token.start),
       );
       const text = token.raw.replace(
         /(^|\n)[\t ]+/g,
